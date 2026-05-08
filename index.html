@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <link rel="icon" type="image/png" href="fav.png">
+  <meta charset="UTF-8">
+  <title>Printing Shop Order Tracker</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background-image: url('./images/bgimg.png');
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+      margin: 0;
+      padding: 20px;
+    }
+    h1 {
+      text-align: center;
+      color: #333;
+    }
+    .order-form, .order-list {
+      background: #fff;
+      padding: 20px;
+      margin: 20px auto;
+      border-radius: 8px;
+      max-width: 750px;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+    }
+    .order-form input, .order-form select, .order-form button {
+      display: block;
+      width: 100%;
+      margin: 10px 0;
+      padding: 10px;
+      font-size: 14px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 15px;
+    }
+    th, td {
+      border: 1px solid #ddd;
+      padding: 10px;
+      text-align: center;
+    }
+    th {
+      background: #007bff;
+      color: #fff;
+    }
+    .status-pending { color: orange; font-weight: bold; }
+    .status-progress { color: blue; font-weight: bold; }
+    .status-completed { color: green; font-weight: bold; }
+    button.update-btn {
+      padding: 5px 10px;
+      margin: 2px;
+      cursor: pointer;
+      border: none;
+      border-radius: 4px;
+      background: #007bff;
+      color: #fff;
+    }
+    button.update-btn:hover {
+      background: #0056b3;
+    }
+    .export-btn {
+      background: green;
+      color: #fff;
+      padding: 10px;
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+      margin-top: 10px;
+    }
+    .export-btn:hover {
+      background: darkgreen;
+    }
+    .clear-btn {
+      background: red;
+      color: #fff;
+      padding: 10px;
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+      margin-top: 10px;
+    }
+    .clear-btn:hover {
+      background: darkred;
+    }
+    .reminder {
+      color: #555;
+      font-size: 13px;
+      margin-top: 5px;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <h1>Printing Shop Order Tracker</h1>
+
+  <div class="order-form">
+    <h2>Add New Order</h2>
+    <input type="text" id="customerName" placeholder="Customer Name" required>
+    <input type="text" id="product" placeholder="Product (e.g., Posters)" required>
+    <input type="number" id="quantity" placeholder="Quantity" required>
+
+    <select id="durationType">
+      <option value="">-- Optional Duration Type --</option>
+      <option value="days">Days</option>
+      <option value="months">Months</option>
+      <option value="date">Specific Date</option>
+    </select>
+    <input type="text" id="durationValue" placeholder="Enter duration (e.g., 5 or 2026-05-20)">
+
+    <button onclick="addOrder()">Add Order</button>
+    <button class="export-btn" onclick="exportOrders()">Export Orders (CSV)</button>
+    <button class="clear-btn" onclick="clearCompletedOrders()">Clear Completed Orders</button>
+    <p class="reminder">⚠️ Please export your CSV before clearing any data to avoid losing records.</p>
+  </div>
+
+  <div class="order-list">
+    <h2>Orders</h2>
+    <table id="ordersTable">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Customer</th>
+          <th>Product</th>
+          <th>Quantity</th>
+          <th>Status</th>
+          <th>Date Created</th>
+          <th>Duration</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+  <script>
+    class Order {
+      constructor(id, customerName, product, quantity, status = "Pending", duration = "") {
+        this.id = id;
+        this.customerName = customerName;
+        this.product = product;
+        this.quantity = quantity;
+        this.status = status;
+        this.date = new Date().toLocaleString();
+        this.duration = duration;
+      }
+    }
+
+    class OrderManager {
+      constructor() {
+        this.orders = JSON.parse(localStorage.getItem("orders")) || [];
+        this.nextId = this.orders.length ? Math.max(...this.orders.map(o => o.id)) + 1 : 1;
+      }
+
+      addOrder(customerName, product, quantity, duration) {
+        const order = new Order(this.nextId++, customerName, product, quantity, "Pending", duration);
+        this.orders.push(order);
+        this.saveOrders();
+        return order;
+      }
+
+      updateStatus(orderId, newStatus) {
+        const order = this.orders.find(o => o.id === orderId);
+        if (order) {
+          order.status = newStatus;
+          this.saveOrders();
+        }
+      }
+
+      clearCompleted() {
+        this.orders = this.orders.filter(o => o.status !== "Completed");
+        this.saveOrders();
+      }
+
+      getAllOrders() {
+        return this.orders;
+      }
+
+      saveOrders() {
+        localStorage.setItem("orders", JSON.stringify(this.orders));
+      }
+    }
+
+    const shopOrders = new OrderManager();
+
+    function addOrder() {
+      const customerName = document.getElementById("customerName").value;
+      const product = document.getElementById("product").value;
+      const quantity = document.getElementById("quantity").value;
+      const durationType = document.getElementById("durationType").value;
+      const durationValue = document.getElementById("durationValue").value;
+
+      if (!customerName || !product || !quantity) {
+        alert("Please fill in all required fields.");
+        return;
+      }
+
+      let duration = "";
+      if (durationType && durationValue) {
+        duration = durationType === "date" ? `Due by ${durationValue}` : `${durationValue} ${durationType}`;
+      }
+
+      shopOrders.addOrder(customerName, product, parseInt(quantity), duration);
+      renderOrders();
+
+      document.getElementById("customerName").value = "";
+      document.getElementById("product").value = "";
+      document.getElementById("quantity").value = "";
+      document.getElementById("durationType").value = "";
+      document.getElementById("durationValue").value = "";
+    }
+
+    function renderOrders() {
+      const tbody = document.querySelector("#ordersTable tbody");
+      tbody.innerHTML = "";
+
+      shopOrders.getAllOrders().forEach(order => {
+        const row = document.createElement("tr");
+        row.innerHTML = `
+          <td>${order.id}</td>
+          <td>${order.customerName}</td>
+          <td>${order.product}</td>
+          <td>${order.quantity}</td>
+          <td class="status-${order.status.toLowerCase().replace(" ", "")}">${order.status}</td>
+          <td>${order.date}</td>
+          <td>${order.duration || "-"}</td>
+          <td>
+            <button class="update-btn" onclick="updateOrder(${order.id}, 'Pending')">Pending</button>
+            <button class="update-btn" onclick="updateOrder(${order.id}, 'In Progress')">In Progress</button>
+            <button class="update-btn" onclick="updateOrder(${order.id}, 'Completed')">Completed</button>
+          </td>
+        `;
+        tbody.appendChild(row);
+      });
+    }
+
+    function updateOrder(id, status) {
+      shopOrders.updateStatus(id, status);
+      renderOrders();
+    }
+
+    function exportOrders() {
+      const orders = shopOrders.getAllOrders();
+      if (!orders.length) {
+        alert("No orders to export.");
+        return;
+      }
+
+      const csvContent = "data:text/csv;charset=utf-8,"
+        + ["ID,Customer,Product,Quantity,Status,Date,Duration"]
+        + "\n"
+        + orders.map(o => `${o.id},${o.customerName},${o.product},${o.quantity},${o.status},${o.date},${o.duration}`).join("\n");
+
+      const encodedUri = encodeURI(csvContent);
+      const link = document.createElement("a");
+      link.setAttribute("href", encodedUri);
+      link.setAttribute("download", "orders.csv");
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+
+    function clearCompletedOrders() {
+      if (confirm("Are you sure you want to clear all completed orders? Make sure you've exported your CSV first!")) {
+        shopOrders.clearCompleted();
+        renderOrders();
+      }
+    }
+
+    renderOrders();
+  </script>
+</body>
+</html>
